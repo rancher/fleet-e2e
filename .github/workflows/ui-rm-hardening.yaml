@@ -15,7 +15,7 @@ on:
         type: string
         default: ''
       qase_milestone:
-        description: QASE milestone for a new run, e.g. 2.15.4 (leave empty for none; scheduled runs auto-resolve the next patch release)
+        description: QASE milestone for a new run, e.g. 2.15.4 (leave empty for none; the milestone is created in QASE if missing)
         required: false
         type: string
         default: ''
@@ -105,7 +105,6 @@ jobs:
       qase_report: ${{ inputs.qase_report == true || (github.event_name == 'schedule' && true) }}
       qase_run_id: ${{ inputs.qase_run_id || '' }}
       qase_milestone: ${{ inputs.qase_milestone }}
-      qase_milestone_auto: ${{ github.event_name == 'schedule' }}
       qase_complete_run: ${{ inputs.qase_complete_run != false }}
       grep_test_by_tag: ${{ inputs.grep_test_by_tag }}
       hardening: ${{ inputs.hardening }}
