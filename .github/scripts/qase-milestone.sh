@@ -2,7 +2,7 @@
 # Create the QASE run of a CI lane under a milestone, so the reporter only appends results to it.
 # cypress-qase-reporter has no milestone setting, hence the run is created here through the API.
 #
-# Milestone: only when MILESTONE is given (2.15.4 or v2.15.4); without it nothing happens (daily runs).
+# Milestone: only when MILESTONE is set (2.15.4 or v2.15.4). Empty = exit; the reporter creates the run without a milestone.
 # The milestone is created in QASE when missing. One that cannot be found/created never fails the job: the run is simply
 # not created here and the reporter creates it as before (no milestone).
 #
@@ -30,9 +30,11 @@ qase() { # qase <path> [curl args...]
     "$@" "${API}/${path}"
 }
 
-[[ -n "${MILESTONE:-}" ]] || exit 0
+MILESTONE="${MILESTONE:-}"
+MILESTONE="${MILESTONE//[[:space:]]/}"
+[[ -n "$MILESTONE" ]] || exit 0
 title="v${MILESTONE#v}"
-source_note="from the workflow input"
+milestone_note=""
 
 find_milestone() { # find_milestone <title> -> id or empty (exact title match, paginated)
   local offset=0 page id count
@@ -48,17 +50,17 @@ find_milestone() { # find_milestone <title> -> id or empty (exact title match, p
 
 milestone_id=$(find_milestone "$title") || skip "QASE milestone lookup failed"
 if [[ -z "$milestone_id" ]]; then
-  # Not there yet (first run after the previous version shipped): create it. Lanes of the same minor can start
+  # Milestone not in QASE yet: create it. Lanes of the same minor can start
   # together, so on failure look it up again before giving up.
   milestone_id=$(qase "milestone/${QASE_PROJECT_CODE}" -X POST -H "Content-Type: application/json" \
     --data "$(jq -n --arg t "$title" '{title: $t}')" | jq -r '.result.id // empty' || true)
   if [[ -z "$milestone_id" ]]; then
     milestone_id=$(find_milestone "$title" || true)
   else
-    source_note="${source_note}, milestone created"
+    milestone_note=" (milestone created)"
   fi
 fi
-[[ -n "$milestone_id" ]] || skip "milestone '${title}' (${source_note}) could not be found or created in QASE project ${QASE_PROJECT_CODE}"
+[[ -n "$milestone_id" ]] || skip "milestone '${title}' could not be found or created in QASE project ${QASE_PROJECT_CODE}"
 
 [[ -n "${RUN_TITLE:-}" ]] || skip "RUN_TITLE is empty"
 body=$(jq -n --arg title "${RUN_TITLE:-}" --arg desc "${RUN_DESCRIPTION:-}" \
@@ -70,4 +72,4 @@ run_id=$(qase "run/${QASE_PROJECT_CODE}" -X POST -H "Content-Type: application/j
 
 echo "qase_run_id=${run_id}" >> "${GITHUB_OUTPUT:-/dev/null}"
 echo "QASE_TESTOPS_RUN_ID=${run_id}" >> "${GITHUB_ENV:-/dev/null}"
-summary "\n### QASE Milestone\nRun ${run_id} created under milestone **${title}** (${source_note})."
+summary "\n### QASE Milestone\nRun ${run_id} created under milestone **${title}**${milestone_note}."
