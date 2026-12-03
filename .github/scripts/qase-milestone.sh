@@ -2,12 +2,11 @@
 # Create the QASE run of a CI lane under a milestone, so the reporter only appends results to it.
 # cypress-qase-reporter has no milestone setting, hence the run is created here through the API.
 #
-# Milestone: MILESTONE when given (2.15.4 or v2.15.4), else with MILESTONE_AUTO=true the next patch
-# of the latest released Rancher of the lane's minor (released v2.15.3 -> v2.15.4; none released -> .0).
-# The milestone is created in QASE when missing. One that cannot be resolved/created never fails the job: the run is simply not created here and the
-# reporter creates it as before (no milestone).
+# Milestone: only when MILESTONE is given (2.15.4 or v2.15.4); without it nothing happens (daily runs).
+# The milestone is created in QASE when missing. One that cannot be found/created never fails the job: the run is simply
+# not created here and the reporter creates it as before (no milestone).
 #
-# Env: QASE_API_TOKEN, RANCHER_VERSION, MILESTONE, MILESTONE_AUTO, RUN_TITLE, RUN_DESCRIPTION, GH_TOKEN
+# Env: QASE_API_TOKEN, MILESTONE, RUN_TITLE, RUN_DESCRIPTION
 # Writes qase_run_id to $GITHUB_OUTPUT / QASE_TESTOPS_RUN_ID to $GITHUB_ENV, and a block to $GITHUB_STEP_SUMMARY.
 
 set -euo pipefail
@@ -31,29 +30,9 @@ qase() { # qase <path> [curl args...]
     "$@" "${API}/${path}"
 }
 
-if [[ -n "${MILESTONE:-}" ]]; then
-  title="v${MILESTONE#v}"
-  source_note="from the workflow input"
-elif [[ "${MILESTONE_AUTO:-false}" == "true" ]]; then
-  minor=$(grep -oE '[0-9]+\.[0-9]+' <<<"${RANCHER_VERSION:-}" | head -n1 || true)
-  [[ -n "$minor" ]] || skip "cannot derive the Rancher minor from '${RANCHER_VERSION:-}'"
-  # Alpha/RC channels have no "released + 1" meaning
-  [[ "${RANCHER_VERSION}" =~ (alpha|rc) ]] && skip "'${RANCHER_VERSION}' is a pre-release channel"
-  # A failed lookup (auth, rate limit, network) must not look like "no release yet", or a wrong v<minor>.0 would be created
-  releases=$(gh api --paginate "repos/rancher/rancher/releases?per_page=100" \
-    --jq '.[] | select(.prerelease == false and .draft == false) | .tag_name') \
-    || skip "cannot list rancher/rancher releases (GitHub API failed)"
-  last=$(grep -E "^v${minor//./\\.}\.[0-9]+$" <<<"$releases" | sed -E 's/.*\.//' | sort -n | tail -n1 || true)
-  if [[ -n "$last" ]]; then
-    title="v${minor}.$((last + 1))"
-    source_note="auto: latest released is v${minor}.${last}"
-  else
-    title="v${minor}.0"
-    source_note="auto: no v${minor} release yet"
-  fi
-else
-  exit 0
-fi
+[[ -n "${MILESTONE:-}" ]] || exit 0
+title="v${MILESTONE#v}"
+source_note="from the workflow input"
 
 find_milestone() { # find_milestone <title> -> id or empty (exact title match, paginated)
   local offset=0 page id count
