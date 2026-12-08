@@ -59,11 +59,11 @@ describe('Test Fleet deployment on PRIVATE repos with HTTP auth', { tags: ['@p0'
     },
     { qase_id: 7, provider: 'Gh', repoUrl: 'https://github.com/fleetqa/fleet-qa-examples.git' },
     // {qase_id: 8, provider: 'Bitbucket', repoUrl: 'https://bitbucket.org/fleetqa1/fleet-qa-examples.git'},
-    {
-      qase_id: 98,
-      provider: 'Azure',
-      repoUrl: 'https://dev.azure.com/fleetqateam/fleet-qa-examples/_git/fleet-qa-examples',
-    },
+    // {
+    //   qase_id: 98,
+    //   provider: 'Azure',
+    //   repoUrl: 'https://dev.azure.com/fleetqateam/fleet-qa-examples/_git/fleet-qa-examples',
+    // }, # Permanent PAT not accepted any more by Microsoft. Need ENTRA access difficult to obtain.
   ];
 
   repoTestData.forEach(({ qase_id, provider, repoUrl }) => {
