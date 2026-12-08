@@ -29,6 +29,7 @@ declare global {
     interface Chainable {
       // Functions declared in commands.ts
       open3dotsMenu(name: string, selection?: string, checkNotInMenu?: boolean): Chainable<Element>;
+      selectBranchOrRevision(options: { branch?: string; revision?: string }): Chainable<Element>;
       addPathOnGitRepoCreate(path: string, index?: number): Chainable<Element>;
       gitRepoAuth(
         AuthType: string,
@@ -82,6 +83,14 @@ declare global {
       scrollYamlEditorTo(text: string): Chainable<Element>;
       deleteAllFleetRepos(namespaceName?: string): Chainable<Element>;
       deleteAllGitRepoRestrictions(): Chainable<Element>;
+      addHelmOpFromYaml(yamlFilePath: string): Chainable<Element>;
+      deleteHelmOp(name: string, fleetNamespace?: string): Chainable<Element>;
+      checkNamespaceInCluster(
+        namespace: string,
+        clusterName?: string,
+        present?: boolean,
+        timeout?: number,
+      ): Chainable<Element>;
       checkBundlesDeleted(repoName: string, timeout?: number): Chainable<Element>;
       checkGitRepoStatus(
         repoName: string,

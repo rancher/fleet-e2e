@@ -21,6 +21,7 @@ export const path = 'qa-test-apps/nginx-app';
 export const repoUrl = 'https://github.com/rancher/fleet-test-data/';
 export const dsAllClusterList = ['imported-0', 'imported-1', 'imported-2'];
 export const dsFirstClusterName = dsAllClusterList[0];
+export const dsSecondClusterName = dsAllClusterList[1];
 
 beforeEach(() => {
   cy.login();
@@ -933,23 +934,67 @@ if (
   });
 }
 
-describe('Test GitRepo creation from a Git revision instead of a branch', { tags: '@p1' }, () => {
+describe('Test GitRepo revision and branch switching', { tags: '@p1' }, () => {
+  const repoUrl = 'https://github.com/fleetqa/fleet-qa-examples-public.git';
+  const revision = 'v1.0.0';
+  const path = 'nginx-tag';
+  const appName = 'nginx-tag';
+
   it(
     qase(122, 'Fleet-122: Test GitRepo can be created from a specific Git revision (tag) instead of a branch'),
     { tags: '@fleet-122' },
     () => {
-      const repoUrl = 'https://github.com/fleetqa/fleet-qa-examples-public.git';
       const repoName = 'local-cluster-revision-122';
-      const revision = 'v1.0.0';
-      const path = 'nginx-tag';
 
       // Create a GitRepo pinned to a Git revision (tag) instead of the master branch.
       cy.addFleetGitRepo({ repoName, repoUrl, revision, path, local: true });
       cy.clickButton('Create');
+      cy.verifyTableRow(0, repoName, revision);
       cy.checkGitRepoStatus(repoName, '1 / 1', '1 / 1');
 
       // Application should be deployed from the pinned revision.
-      cy.checkApplicationStatus('nginx-tag');
+      cy.checkApplicationStatus(appName);
+    },
+  );
+
+  it(
+    qase(
+      510,
+      'Fleet-510: Test GitRepo can switch from pinned revision to watching a branch without "Invalid Commit Id" error',
+    ),
+    { tags: '@fleet-510' },
+    () => {
+      const repoName = 'local-cluster-revision-to-branch-510';
+      const branch = 'main';
+
+      // Create a GitRepo from a revision and not from branch 'main'
+      cy.addFleetGitRepo({ repoName, repoUrl, revision, path, local: true });
+      cy.clickButton('Create');
+      cy.verifyTableRow(0, repoName, revision);
+      cy.checkGitRepoStatus(repoName, '1 / 1', '1 / 1');
+
+      // Switch the GitRepo from the pinned revision to watching a branch (used to fail with "Invalid Commit Id").
+      // Ref: https://github.com/rancher/fleet/issues/1779
+      cy.addFleetGitRepo({ repoName, branch, editConfig: true });
+      cy.clickButton('Save');
+      cy.contains('Save').should('not.exist');
+      // Let Fleet re-sync after the edit so the status check doesn't read the pre-edit state.
+      cy.wait(5000);
+      // The row must show the new branch, so a no-op edit would fail here.
+      cy.verifyTableRow(0, repoName, branch);
+      cy.checkGitRepoStatus(repoName, '1 / 1', '1 / 1');
+      cy.contains('Invalid Commit Id').should('not.exist');
+
+      cy.checkApplicationStatus(appName);
+
+      // Switch back from the branch to the pinned revision (edit-mode revision path).
+      cy.addFleetGitRepo({ repoName, revision, editConfig: true });
+      cy.clickButton('Save');
+      cy.contains('Save').should('not.exist');
+      cy.wait(5000);
+      cy.verifyTableRow(0, repoName, revision);
+      cy.checkGitRepoStatus(repoName, '1 / 1', '1 / 1');
+      cy.checkApplicationStatus(appName);
     },
   );
 });
@@ -1004,3 +1049,63 @@ describe('Test correctDrift does not create excessive secrets after multiple mod
     },
   );
 });
+
+// Skipping tests until fix in 2.16.2 for https://github.com/rancher/fleet/issues/6073
+if (isRancherVersionAtLeast(16)) {
+  describe.skip('Test deleteNamespace option on downstream cluster', { tags: ['@p1', '@fleet-508'] }, () => {
+    it(
+      qase(
+        508,
+        'Fleet-508: Test that target namespace shared by two HelmOps is deleted on downstream clusters only after last HelmOp is deleted',
+      ),
+      { tags: '@fleet-508' },
+      () => {
+        const sharedNs = 'test-shared-ns';
+
+        // After 'Create' Fleet returns to the HelmOps list of the same workspace, so navigate only once.
+        cy.accesMenuSelection('Continuous Delivery', 'Resources', 'Helm Ops');
+        cy.fleetNamespaceToggle('fleet-default');
+
+        // Two HelmOps with deleteNamespace: true deploying to the same target namespace.
+        cy.addHelmOpFromYaml('assets/helmop-shared-ns-1.yaml');
+        cy.addHelmOpFromYaml('assets/helmop-shared-ns-2.yaml');
+        cy.verifyTableRow(0, 'Active', 'test-shared');
+        cy.verifyTableRow(1, 'Active', 'test-shared');
+        cy.checkNamespaceInCluster(sharedNs, dsFirstClusterName, true);
+        cy.checkNamespaceInCluster(sharedNs, dsSecondClusterName, true);
+
+        // Deleting the first HelmOp must keep the namespace: the second release still uses it.
+        cy.deleteHelmOp('test-shared-1', 'fleet-default');
+        cy.wait(15000);
+        cy.checkNamespaceInCluster(sharedNs, dsFirstClusterName, true);
+        cy.checkNamespaceInCluster(sharedNs, dsSecondClusterName, true);
+
+        // Deleting the last HelmOp must remove the namespace.
+        cy.deleteHelmOp('test-shared-2', 'fleet-default');
+        cy.checkNamespaceInCluster(sharedNs, dsFirstClusterName, false);
+        cy.checkNamespaceInCluster(sharedNs, dsSecondClusterName, false);
+      },
+    );
+
+    it(
+      qase(
+        509,
+        'Fleet-509: Test that target namespace is deleted on downstream clusters after GitRepo with deleteNamespace=true is deleted',
+      ),
+      { tags: '@fleet-509' },
+      () => {
+        const repoName = 'test-delns-gitrepo';
+        const targetNs = 'test-delns-gitrepo';
+
+        cy.addFleetRepoFromYaml('assets/gitrepo-delete-namespace-true.yaml', 'fleet-default');
+        cy.checkGitRepoStatus(repoName, '1 / 1');
+        cy.checkNamespaceInCluster(targetNs, dsFirstClusterName, true);
+        cy.checkNamespaceInCluster(targetNs, dsSecondClusterName, true);
+
+        cy.deleteAllFleetRepos('fleet-default');
+        cy.checkNamespaceInCluster(targetNs, dsFirstClusterName, false);
+        cy.checkNamespaceInCluster(targetNs, dsSecondClusterName, false);
+      },
+    );
+  });
+}
