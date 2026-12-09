@@ -37,7 +37,7 @@
     "cypress-mochawesome-reporter": "^5.0.0",
     "cypress-multi-reporters": "^2.0.5",
     "cypress-plugin-tab": "^2.0.0",
-    "cypress-qase-reporter": "^3.7.0",
+    "cypress-qase-reporter": "3.12.1",
     "dotenv": "^18.0.0",
     "typescript": "^6.0.3"
   },
