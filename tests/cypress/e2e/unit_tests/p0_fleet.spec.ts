@@ -127,6 +127,15 @@ describe('Test Fleet deployment on PRIVATE repos with SSH auth', { tags: '@p0' }
   const gitAuthType = 'ssh';
   const userOrPublicKey = Cypress.expose('rsa_public_key_qa');
   const pwdOrPrivateKey = Cypress.expose('rsa_private_key_qa');
+
+  // TEMPORARY: Fleet's default 'known-hosts' ConfigMap (fleet-default) only lists 'bitbucket.org', but Bitbucket
+  // moved SSH to 'ssh.bitbucket.org'. Without this hook, Fleet fails with "knownhosts: key is unknown".
+  // Remove this hook once the default known-hosts ConfigMap in Fleet includes 'ssh.bitbucket.org'.
+  before('Setting known_hosts with ssh.bitbucket.org', () => {
+    cy.login();
+    cy.loadKnownHostsFixture();
+  });
+
   const repoTestData: testData[] = [
     { qase_id: 2, provider: 'GitLab', repoUrl: 'git@gitlab.com:fleetqa/fleet-qa-examples.git' },
     {
@@ -417,21 +426,7 @@ describe('Test gitrepos with cabundle', { tags: '@p0' }, () => {
 
   before('Returning custom known_host values', () => {
     cy.login();
-    cy.accesMenuSelection('local', 'Storage', 'ConfigMaps');
-    cy.nameSpaceMenuToggle('All Namespaces');
-    cy.filterInSearchBox('known-hosts');
-    cy.open3dotsMenu('known-hosts', 'Edit Config');
-    cy.clickButton('Remove');
-
-    // Attach file from 'fixtures' directory since it is native for Cypress
-    // 2.16 dropped section[id='data'] in favor of a data-testid on the tab-panel.
-    cy.get(
-      "section[id='data'] input[type='file'], section[data-testid='tab-panel-data'] input[type='file']",
-    ).attachFile('known_hosts');
-    cy.contains('bitbucket').should('be.visible');
-    cy.wait(500); // Needs time for previous command to finnish
-    cy.clickButton('Save');
-    cy.wait(500); // Needs time for previous command to finnish
+    cy.loadKnownHostsFixture();
     cy.log('"known_host" values returned');
   });
 
