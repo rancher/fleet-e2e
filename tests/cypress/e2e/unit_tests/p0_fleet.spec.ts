@@ -132,7 +132,7 @@ describe('Test Fleet deployment on PRIVATE repos with SSH auth', { tags: '@p0' }
     {
       qase_id: 3,
       provider: 'Bitbucket',
-      repoUrl: 'git@bitbucket.org:fleetqa-bb/fleet-qa-examples.git',
+      repoUrl: 'git@ssh.bitbucket.org:fleetqa1/fleet-qa-examples.git',
     },
     { qase_id: 4, provider: 'Github', repoUrl: 'git@github.com:fleetqa/fleet-qa-examples.git' },
     // {qase_id: 97, provider: 'Azure', repoUrl: 'git@ssh.dev.azure.com:v3/fleetqateam/fleet-qa-examples/fleet-qa-examples'}
