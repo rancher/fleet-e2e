@@ -194,10 +194,15 @@ jobs:
           if [[ -n "${FROM_MINOR}" && -n "${TO_MINOR}" ]]; then
             IFS=. read -r FROM_MAJ FROM_MIN <<< "${FROM_MINOR}"
             IFS=. read -r TO_MAJ TO_MIN <<< "${TO_MINOR}"
-            # Compare minors only, so a patch move within the same minor (2.16.0 -> 2.16.1) is allowed.
-            # Target head is never a downgrade.
-            if [[ "${TO_CH}" != "head" ]] && (( TO_MAJ < FROM_MAJ || (TO_MAJ == FROM_MAJ && TO_MIN < FROM_MIN) )); then
+            # Minor comparison applies to every channel: head is branch-specific (head/2.15 is lower than head/2.16)
+            if (( TO_MAJ < FROM_MAJ || (TO_MAJ == FROM_MAJ && TO_MIN < FROM_MIN) )); then
               fail "downgrade"
+            fi
+            # Same minor between two released versions: keep the full-version ordering (2.16.1 -> 2.16.0 is a downgrade).
+            # A head side only carries MAJ.MIN, so a patch move to/from head is not compared.
+            if [[ "${FROM_CH}" != "head" && "${TO_CH}" != "head" ]]; then
+              LOWEST=$(printf '%s\n%s\n' "${FROM_VER}" "${TO_VER}" | sort -V | head -1)
+              [[ "${FROM_VER}" != "${TO_VER}" && "${LOWEST}" == "${TO_VER}" ]] && fail "downgrade"
             fi
             if [[ "${TO_MAJ}" != "${FROM_MAJ}" ]] || (( TO_MIN > FROM_MIN + 1 )); then
               fail "skips a minor version, Rancher upgrades one minor at a time"
