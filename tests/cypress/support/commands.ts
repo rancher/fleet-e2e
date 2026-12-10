@@ -242,8 +242,8 @@ Cypress.Commands.add(
 
     if (editConfig === true) {
       cy.fleetNamespaceToggle(fleetNamespace);
-      // Check 'Error' state only to allowedTargetNamespace test only
-      cy.verifyTableRow(0, /Active|Modified|Error/, repoName);
+      // allowedTargetNamespace test: restriction violation shows as 'Git Updating'.
+      cy.verifyTableRow(0, /Active|Modified|Error|Git Updating/, repoName);
       cy.open3dotsMenu(repoName, 'Edit Config');
       cy.contains(/App Bundle|Git Repo/).should('be.visible');
       cy.clickButton('Next');

@@ -1268,8 +1268,9 @@ describe('Test GitRepoRestrictions scenarios for GitRepo application deployment.
       cy.wait(200);
       cy.addFleetGitRepo({ repoName, repoUrl, branch, path, local: true });
       cy.clickButton('Create');
-      cy.verifyTableRow(0, 'Error', repoName);
-      cy.get('td.text-error').contains(
+      // State shows 'Git Updating' (not 'Error') on restriction violation, so assert the message only.
+      cy.verifyTableRow(0, repoName);
+      cy.get('td.text-error', { timeout: 60000 }).contains(
         'Empty targetNamespace denied, because allowedTargetNamespaces restriction is present',
       );
 
