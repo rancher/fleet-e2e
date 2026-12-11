@@ -1137,7 +1137,8 @@ describe('Create specified bundles from GitRepo', { tags: '@p1_2' }, () => {
   }
 });
 
-// Skipping test due to known issue with longhorn-crd bundle status
+// Skipping test due to known issue with longhorn-crd bundle status.
+// Issue link: https://github.com/rancher/fleet/issues/6228
 describe('Test Fleet bundle status for longhorn-crd', { tags: '@p1_2' }, () => {
   it.skip(
     qase(
