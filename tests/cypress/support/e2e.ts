@@ -82,6 +82,7 @@ declare global {
       getYamlEditorValue(): Chainable<string>;
       scrollYamlEditorTo(text: string): Chainable<Element>;
       deleteAllFleetRepos(namespaceName?: string): Chainable<Element>;
+      loadKnownHostsFixture(): Chainable<Element>;
       deleteAllGitRepoRestrictions(): Chainable<Element>;
       addHelmOpFromYaml(yamlFilePath: string): Chainable<Element>;
       deleteHelmOp(name: string, fleetNamespace?: string): Chainable<Element>;

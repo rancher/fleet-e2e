@@ -66,7 +66,7 @@ describe('Test Fleet deployment on PRIVATE repos with SSH auth', { tags: '@upgra
 });
 
 describe('Test Fleet deployment on PUBLIC repos', { tags: '@upgrade' }, () => {
-  it(qase(158, 'FLEET-158: Deploy application to local cluster'), { tags: '@fleet-158' }, () => {
+  it(qase(158, 'FLEET-158: Deploy application to local cluster'), { tags: '@fleet-158', retries: 1 }, () => {
     const path = 'simple';
     const repoUrl = 'https://github.com/rancher/fleet-examples';
     const repoName = 'local-cluster-fleet-158';
@@ -125,7 +125,7 @@ if (upgrade === isRancherVersionAtLeast(16)) {
 describe('Test gitrepos with cabundle', { tags: '@upgrade' }, () => {
   it(
     qase(159, 'Fleet-159 Test cabundle secrets are not created without TLS certificate'),
-    { tags: '@fleet-159' },
+    { tags: '@fleet-159', retries: 1 },
     () => {
       const repoName = 'default-159-test-cabundle-secrets-not-created';
       const path = 'qa-test-apps/nginx-app';

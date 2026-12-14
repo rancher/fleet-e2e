@@ -242,8 +242,8 @@ Cypress.Commands.add(
 
     if (editConfig === true) {
       cy.fleetNamespaceToggle(fleetNamespace);
-      // Check 'Error' state only to allowedTargetNamespace test only
-      cy.verifyTableRow(0, /Active|Modified|Error/, repoName);
+      // allowedTargetNamespace test: restriction violation shows as 'Git Updating'.
+      cy.verifyTableRow(0, /Active|Modified|Error|Git Updating/, repoName);
       cy.open3dotsMenu(repoName, 'Edit Config');
       cy.contains(/App Bundle|Git Repo/).should('be.visible');
       cy.clickButton('Next');
@@ -801,6 +801,25 @@ Cypress.Commands.add('deleteAll', (fleetCheck = true, textCheckTimeout = 30000, 
       cy.contains(new RegExp(noRowsMessages.join('|')), { timeout: textCheckTimeout }).should('be.visible');
     }
   });
+});
+
+// Command to replace the 'known-hosts' ConfigMap data with the 'known_hosts' fixture
+Cypress.Commands.add('loadKnownHostsFixture', () => {
+  cy.accesMenuSelection('local', 'Storage', 'ConfigMaps');
+  cy.nameSpaceMenuToggle('All Namespaces');
+  cy.filterInSearchBox('known-hosts');
+  cy.open3dotsMenu('known-hosts', 'Edit Config');
+  cy.clickButton('Remove');
+
+  // Attach file from 'fixtures' directory since it is native for Cypress
+  // 2.16 dropped section[id='data'] in favor of a data-testid on the tab-panel.
+  cy.get("section[id='data'] input[type='file'], section[data-testid='tab-panel-data'] input[type='file']").attachFile(
+    'known_hosts',
+  );
+  cy.contains('bitbucket').should('exist');
+  cy.wait(500); // Needs time for previous command to finish
+  cy.clickButton('Save');
+  cy.wait(500); // Needs time for previous command to finish
 });
 
 // Command to delete all repos pressent in Fleet local and default
