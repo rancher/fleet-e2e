@@ -2465,6 +2465,13 @@ if (isRancherVersionAtLeast(16)) {
 // Fleet sends a fleet/<version> User-Agent on Helm repository and OCI requests since v0.17.0-beta.1 (Rancher 2.16+), main only.
 if (isRancherVersionAtLeast(16)) {
   describe('Test Fleet identifies its requests with a fleet/<version> User-Agent.', { tags: '@p1_2' }, () => {
+    // Drop the HelmOp and nginx namespace left by a previous or aborted run, so a retry starts clean.
+    beforeEach('Cleanup leftover User-Agent test HelmOp and Helm repository if any.', () => {
+      cy.exec('bash assets/helm-server-user-agent.sh delete').then((result) => {
+        cy.log(result.stdout, result.stderr);
+      });
+    });
+
     it(
       qase(507, 'Fleet-507: Test HelmOp requests to a Helm repository carry the fleet/<version> User-Agent.'),
       { tags: '@fleet-507' },
@@ -2492,10 +2499,6 @@ if (isRancherVersionAtLeast(16)) {
         cy.open3dotsMenu(helmRepoPod, 'View Logs');
         cy.contains(/GET \/index\.yaml .*"fleet\/v\d+\.\d+\.\d+/).should('exist');
         cy.contains(/GET \/app-0\.1\.0\.tgz .*"fleet\/v\d+\.\d+\.\d+/).should('exist');
-
-        cy.exec('bash assets/helm-server-user-agent.sh delete').then((result) => {
-          cy.log(result.stdout, result.stderr);
-        });
       },
     );
   });
