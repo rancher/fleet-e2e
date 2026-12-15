@@ -53,6 +53,7 @@ spec:
       port: 80
       targetPort: 80
 ---
+# app-0.1.0.tgz is a minimal Helm chart "app" 0.1.0 packaged as .tgz, stored base64-encoded as binaryData.
 apiVersion: v1
 kind: ConfigMap
 metadata:
