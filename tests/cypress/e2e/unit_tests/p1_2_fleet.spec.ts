@@ -2467,13 +2467,14 @@ if (isRancherVersionAtLeast(16)) {
 if (isRancherVersionAtLeast(16)) {
   describe('Test Fleet identifies its requests with a fleet/<version> User-Agent.', { tags: '@p1_2' }, () => {
     const repoName = 'test-fleet-user-agent';
-    const helmRepoScript = 'bash assets/helm-server-user-agent.sh';
+    const helmRepoNamespace = 'fleet-ua-test';
+    const helmOpsCleanupCommand = `kubectl delete helmops.fleet.cattle.io ${repoName} -n fleet-local --ignore-not-found; kubectl delete ns ${helmRepoNamespace} --ignore-not-found {enter}`;
 
     // Drop the HelmOp and nginx namespace left by a previous or aborted run, so a retry starts clean.
     beforeEach('Cleanup leftover User-Agent test HelmOp and Helm repository if any.', () => {
-      cy.exec(`${helmRepoScript} delete ${repoName}`).then((result) => {
-        cy.log(result.stdout, result.stderr);
-      });
+      cy.executeKubectlCommand(helmOpsCleanupCommand);
+      // kubectl returns while the namespace is still Terminating; wait for it to be gone so the nginx access log is fresh.
+      cy.checkNamespaceInCluster(helmRepoNamespace, 'local', false, 300000);
     });
 
     it(
@@ -2483,10 +2484,7 @@ if (isRancherVersionAtLeast(16)) {
         const helmRepoPod = 'nginx-ua-helm-repo';
 
         // Dedicated Helm repository, so its access log only holds the requests made by this test.
-        // The script waits up to 180s for an old namespace to go and 180s for the rollout, so allow more than both.
-        cy.exec(`${helmRepoScript} apply ${repoName}`, { timeout: 420000 }).then((result) => {
-          cy.log(result.stdout, result.stderr);
-        });
+        cy.importYaml({ clusterName: 'local', yamlFilePath: 'assets/helm-server-user-agent.yaml' });
 
         cy.addHelmOp({
           fleetNamespace: 'fleet-local',
@@ -2508,9 +2506,8 @@ if (isRancherVersionAtLeast(16)) {
         cy.contains(/GET \/app-0\.1\.0\.tgz .*"fleet\/v\d+\.\d+\.\d+/, { timeout: 30000 }).should('exist');
 
         // Remove the HelmOp and nginx on success; the beforeEach above covers a failed or aborted run.
-        cy.exec(`${helmRepoScript} delete ${repoName}`).then((result) => {
-          cy.log(result.stdout, result.stderr);
-        });
+        cy.deleteHelmOp(repoName);
+        cy.executeKubectlCommand(`kubectl delete ns ${helmRepoNamespace} --ignore-not-found {enter}`);
       },
     );
   });
