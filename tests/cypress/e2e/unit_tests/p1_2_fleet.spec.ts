@@ -2505,6 +2505,9 @@ if (isRancherVersionAtLeast(16)) {
         cy.contains(/GET \/index\.yaml .*"fleet\/v\d+\.\d+\.\d+/, { timeout: 30000 }).should('exist');
         cy.contains(/GET \/app-0\.1\.0\.tgz .*"fleet\/v\d+\.\d+\.\d+/, { timeout: 30000 }).should('exist');
 
+        // Close the log tab first: its own 'Connected' label would otherwise be matched by the kubectl terminal helper.
+        cy.get('i.closer.icon, button[data-testid="wm-tab-close-button"]').click();
+
         // Remove the HelmOp and nginx on success; the beforeEach above covers a failed or aborted run.
         cy.deleteHelmOp(repoName);
         cy.executeKubectlCommand(`kubectl delete ns ${helmRepoNamespace} --ignore-not-found {enter}`);
