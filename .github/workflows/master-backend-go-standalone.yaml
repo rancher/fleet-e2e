@@ -25,6 +25,14 @@ on:
         description: Ginkgo label filter
         type: string
         default: standalone
+      with_git_server:
+        description: Also deploy the test git server in the upstream cluster
+        type: boolean
+        default: false
+      with_helm_registry:
+        description: Also deploy ChartMuseum (Helm registry) in the upstream cluster
+        type: boolean
+        default: false
       test_description:
         description: Short description of the test
         type: string
@@ -88,15 +96,20 @@ jobs:
         # All clusters of a job share the host-wide inotify instance pool
         run: sudo sysctl -w fs.inotify.max_user_instances=8192
       - name: Set up Fleet infra
-        # k3d clusters, Fleet install, downstream registration; writes tests/backend/infra.env
+        # k3d clusters, Fleet install, downstream registration, optional git server and ChartMuseum
+        # (the script waits until they are up); writes tests/backend/infra.env
         env:
           FLEET_DIR: fleet
           FLEET_VER: v${{ steps.refs.outputs.version }}
           K3S_VER: ${{ inputs.k3s_version }}
+          WITH_GIT_SERVER: ${{ inputs.with_git_server }}
+          WITH_HELM_REGISTRY: ${{ inputs.with_helm_registry }}
         run: tests/scripts/backend-infra-standalone.sh
       - name: Extract component versions
         env:
           TEST_DESCRIPTION: ${{ inputs.test_description }}
+          WITH_GIT_SERVER: ${{ inputs.with_git_server }}
+          WITH_HELM_REGISTRY: ${{ inputs.with_helm_registry }}
           VER: ${{ steps.refs.outputs.version }}
         run: |
           {
@@ -105,6 +118,7 @@ jobs:
             echo "Fleet version: v${VER} ($(git -C fleet rev-parse --short HEAD))"
             echo "K3s version: ${K3S_VERSION}"
             echo "Downstream clusters: ${FLEET_E2E_DS_CLUSTER_COUNT}"
+            echo "Git server: ${WITH_GIT_SERVER}, ChartMuseum: ${WITH_HELM_REGISTRY}"
             echo '```'
             helm list -n cattle-fleet-system
             for ns in cattle-fleet-system cattle-fleet-local-system; do

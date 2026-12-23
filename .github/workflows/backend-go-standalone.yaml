@@ -27,6 +27,14 @@ on:
         description: Ginkgo label filter
         type: string
         default: standalone
+      with_git_server:
+        description: Also deploy the test git server
+        type: boolean
+        default: false
+      with_helm_registry:
+        description: Also deploy ChartMuseum (Helm registry)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -64,3 +72,5 @@ jobs:
       k3s_version: ${{ (inputs.lane != 'all' && inputs.k3s_version) || matrix.k3s }}
       ds_cluster_count: ${{ inputs.ds_cluster_count || '1' }}
       label_filter: ${{ inputs.label_filter || 'standalone' }}
+      with_git_server: ${{ inputs.with_git_server == true }}
+      with_helm_registry: ${{ inputs.with_helm_registry == true }}
