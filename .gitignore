@@ -8,4 +8,8 @@
 /tests/cypress/downloads/*
 /tests/node_modules
 *package-lock.json
+/tests/backend/go.work
+/tests/backend/go.work.sum
+/tests/backend/infra.env
+/tests/backend/junit.xml
 .vscode/
