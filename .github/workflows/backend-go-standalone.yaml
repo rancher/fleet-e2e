@@ -4,15 +4,12 @@ name: Backend-Go-Standalone
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('Fleet `{0}` - `{1}` DS={2}', inputs.lane, inputs.label_filter, inputs.ds_cluster_count) || github.workflow }}
 
 on:
-  # TEMP: first CI runs from the branch, remove before merge
-  push:
-    branches: [fleetqa-poc-infra-go-tests]
   workflow_dispatch:
     inputs:
       lane:
         description: Fleet minor line to run, or all
         type: choice
-        default: all
+        default: '0.17'
         options: [all, '0.14', '0.15', '0.16', '0.17', '0.18']
       fleet_version:
         description: Exact tag without the leading v (e.g. 0.17.2-rc.1), only with a single lane. Empty = newest release of the lane
@@ -42,8 +39,7 @@ jobs:
     steps:
       - id: pick
         env:
-          # TEMP: push runs only 0.17, remove with the push trigger
-          LANE: ${{ inputs.lane || (github.event_name == 'push' && '0.17') || 'all' }}
+          LANE: ${{ inputs.lane || '0.17' }}
         run: |
           # Fleet minor line and a K3s version inside its chart kube-version range
           ALL='[
