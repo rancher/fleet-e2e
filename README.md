@@ -51,7 +51,7 @@ For information read it here: [Fleet Documentation](https://fleet.rancher.io/)
 
 # Test structure
 
-Currently, we divide our tests by priority (`p0`, `p1`,...). Aside of this we have an initial one, `first_login_rancher.spec.ts`, where we do our first connection into Rancher and some inital checkups. Hence our naming structure is:
+UI tests (Cypress) live in `tests/cypress/e2e/unit_tests/`. Currently, we divide them by priority (`p0`, `p1`,...). Aside of this we have an initial one, `first_login_rancher.spec.ts`, where we do our first connection into Rancher and some inital checkups. Hence our naming structure is:
 
 - `first_login_rancher.spec.ts`
 - `p0_fleet.spec.ts`
@@ -69,6 +69,8 @@ Currently, we divide our tests by priority (`p0`, `p1`,...). Aside of this we ha
   - Tests related to Global Settings.
 
 By default, all these spec files will be executed every day in our nightly runs in the different Rancher versions.
+
+Backend tests (Go, no UI) against Fleet standalone live in `tests/backend/`. They are not part of the nightly runs and are started manually with the `Backend-Go-Standalone` workflow. See [tests/backend/README.md](tests/backend/README.md).
 
 # Running tests using Cypress grep
 

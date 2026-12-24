@@ -1,0 +1,76 @@
+# Backend Go tests against Fleet standalone, one job per Fleet minor line.
+# Calls the reusable master-backend-go-standalone.yaml.
+name: Backend-Go-Standalone
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Fleet `{0}` - `{1}` DS={2}', inputs.lane, inputs.label_filter, inputs.ds_cluster_count) || github.workflow }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      lane:
+        description: Fleet minor line to run, or all
+        type: choice
+        default: '0.17'
+        options: [all, '0.14', '0.15', '0.16', '0.17', '0.18']
+      fleet_version:
+        description: Exact tag without the leading v (e.g. 0.17.2-rc.1), only with a single lane. Empty = newest release of the lane
+        type: string
+        default: ''
+      k3s_version:
+        description: K3s image tag, only with a single lane. Empty = the lane's default
+        type: string
+        default: ''
+      ds_cluster_count:
+        description: Number of downstream clusters
+        type: string
+        default: '1'
+      label_filter:
+        description: Ginkgo label filter
+        type: string
+        default: standalone
+      with_git_server:
+        description: Also deploy the test git server
+        type: boolean
+        default: false
+      with_helm_registry:
+        description: Also deploy ChartMuseum (Helm registry)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  lanes:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.pick.outputs.include }}
+    steps:
+      - id: pick
+        env:
+          LANE: ${{ inputs.lane || '0.17' }}
+        run: |
+          # Fleet minor line and a K3s version inside its chart kube-version range
+          ALL='[
+            {"lane":"0.14","k3s":"v1.34.13-k3s1"},
+            {"lane":"0.15","k3s":"v1.35.12-k3s1"},
+            {"lane":"0.16","k3s":"v1.36.8-k3s1"},
+            {"lane":"0.17","k3s":"v1.36.8-k3s1"},
+            {"lane":"0.18","k3s":"v1.36.8-k3s1"}
+          ]'
+          echo "include=$(jq -c --arg l "${LANE}" 'map(select($l == "all" or .lane == $l))' <<< "${ALL}")" >> "${GITHUB_OUTPUT}"
+
+  backend-go:
+    needs: lanes
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.lanes.outputs.include) }}
+    uses: ./.github/workflows/master-backend-go-standalone.yaml
+    with:
+      test_description: "CI/Manual - Backend Go - Fleet ${{ matrix.lane }} standalone"
+      fleet_version: ${{ (inputs.lane != 'all' && inputs.fleet_version) || matrix.lane }}
+      k3s_version: ${{ (inputs.lane != 'all' && inputs.k3s_version) || matrix.k3s }}
+      ds_cluster_count: ${{ inputs.ds_cluster_count || '1' }}
+      label_filter: ${{ inputs.label_filter || 'standalone' }}
+      with_git_server: ${{ inputs.with_git_server == true }}
+      with_helm_registry: ${{ inputs.with_helm_registry == true }}

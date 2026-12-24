@@ -1,0 +1,154 @@
+# This workflow is a reusable one called by other workflows
+# Backend (Go) tests against Fleet standalone, no Rancher and no UI.
+# Infra comes from the public rancher/fleet repo, nothing is copied here.
+# One shallow clone of rancher/fleet at the tag of the tested version provides
+# the scripts, charts, test helpers and test assets. A tag never moves, so they are fixed.
+# Fleet images are the released rancher/fleet and rancher/fleet-agent images of that tag.
+name: (template) Fleet backend Go tests - standalone
+
+on:
+  workflow_call:
+    inputs:
+      fleet_version:
+        description: Fleet minor line (e.g. 0.17 = newest published 0.17.x) or exact published tag without the leading v (e.g. 0.17.1, 0.18.0-alpha.4)
+        type: string
+        required: true
+      k3s_version:
+        description: K3s image tag for the k3d clusters (docker.io/rancher/k3s), within the range supported by the tested Fleet version
+        type: string
+        required: true
+      ds_cluster_count:
+        description: Number of downstream clusters (manager-initiated registration)
+        type: string
+        default: '1'
+      label_filter:
+        description: Ginkgo label filter
+        type: string
+        default: standalone
+      with_git_server:
+        description: Also deploy the test git server in the upstream cluster
+        type: boolean
+        default: false
+      with_helm_registry:
+        description: Also deploy ChartMuseum (Helm registry) in the upstream cluster
+        type: boolean
+        default: false
+      test_description:
+        description: Short description of the test
+        type: string
+        default: A description
+
+permissions:
+  contents: read
+
+jobs:
+  backend-go-standalone:
+    runs-on: ubuntu-latest
+    env:
+      FLEET_VERSION: ${{ inputs.fleet_version }}
+      K3S_VERSION: ${{ inputs.k3s_version }}
+      FLEET_E2E_DS_CLUSTER_COUNT: ${{ inputs.ds_cluster_count }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve Fleet version
+        id: refs
+        run: |
+          VER="${FLEET_VERSION#v}"
+          # A minor line (e.g. 0.17) resolves to its newest GA tag, or to its newest pre-release when there is no GA yet
+          if [[ "${VER}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+            TAGS=$(git ls-remote --tags --refs https://github.com/rancher/fleet "refs/tags/v${VER}.*" | sed 's|.*refs/tags/v||')
+            LATEST=$(grep -v -- '-' <<< "${TAGS}" | sort -V | tail -1)
+            [[ -n "${LATEST}" ]] || LATEST=$(sort -V <<< "${TAGS}" | tail -1)
+            [[ -n "${LATEST}" ]] || { echo "::error::no Fleet tag found for ${VER}"; exit 1; }
+            VER="${LATEST}"
+          fi
+          # Fail early if the images of the tested version are not published
+          for IMG in fleet fleet-agent; do
+            curl -fsS --retry 3 -o /dev/null "https://hub.docker.com/v2/repositories/rancher/${IMG}/tags/v${VER}" \
+              || { echo "::error::rancher/${IMG}:v${VER} is not published"; exit 1; }
+          done
+          echo "Fleet version: v${VER}"
+          echo "version=${VER}" >> ${GITHUB_OUTPUT}
+      - name: Checkout Fleet at the tested tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rancher/fleet
+          ref: v${{ steps.refs.outputs.version }}
+          path: fleet
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          cache: false
+          go-version-file: fleet/go.mod
+      - name: Free Disk Space
+        run: ./fleet/.github/scripts/free-disk-space.sh
+      - name: Install k3d and crust-gather
+        run: |
+          ./fleet/.github/scripts/install-k3d.sh
+          ./fleet/.github/scripts/install-crust-gather.sh
+          echo "${HOME}/.local/bin" >> ${GITHUB_PATH}
+      - name: Raise Inotify Limits
+        # All clusters of a job share the host-wide inotify instance pool
+        run: sudo sysctl -w fs.inotify.max_user_instances=8192
+      - name: Set up Fleet infra
+        # k3d clusters, Fleet install, downstream registration, optional git server and ChartMuseum
+        # (the script waits until they are up); writes tests/backend/infra.env
+        env:
+          FLEET_DIR: fleet
+          FLEET_VER: v${{ steps.refs.outputs.version }}
+          K3S_VER: ${{ inputs.k3s_version }}
+          WITH_GIT_SERVER: ${{ inputs.with_git_server }}
+          WITH_HELM_REGISTRY: ${{ inputs.with_helm_registry }}
+        run: tests/scripts/backend-infra-standalone.sh
+      - name: Extract component versions
+        env:
+          TEST_DESCRIPTION: ${{ inputs.test_description }}
+          WITH_GIT_SERVER: ${{ inputs.with_git_server }}
+          WITH_HELM_REGISTRY: ${{ inputs.with_helm_registry }}
+          VER: ${{ steps.refs.outputs.version }}
+        run: |
+          {
+            echo "## Fleet backend Go tests - standalone"
+            echo -e "***${TEST_DESCRIPTION}***\n"
+            echo "Fleet version: v${VER} ($(git -C fleet rev-parse --short HEAD))"
+            echo "K3s version: ${K3S_VERSION}"
+            echo "Downstream clusters: ${FLEET_E2E_DS_CLUSTER_COUNT}"
+            echo "Git server: ${WITH_GIT_SERVER}, ChartMuseum: ${WITH_HELM_REGISTRY}"
+            echo '```'
+            helm list -n cattle-fleet-system
+            for ns in cattle-fleet-system cattle-fleet-local-system; do
+              kubectl get pods -n "$ns" -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}: {.spec.containers[*].image}{"\n"}{end}'
+            done
+            kubectl get clusters.fleet.cattle.io -A
+            echo '```'
+          } >> ${GITHUB_STEP_SUMMARY}
+      - name: Backend Go tests
+        env:
+          LABEL_FILTER: ${{ inputs.label_filter }}
+        run: tests/scripts/backend-run.sh --junit-report="${GITHUB_WORKSPACE}/junit.xml"
+      - name: Upload JUnit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-go-standalone-junit-fleet-${{ inputs.fleet_version }}-${{ github.run_id }}
+          path: junit.xml
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Collect cluster diagnostics
+        # Setup failures happen before any spec runs, so the tests never gather anything
+        if: failure()
+        run: |
+          [ -d tmp/upstream ] || crust-gather collect --exclude-namespace=kube-system --exclude-kind=Lease --duration=10s -verror -f tmp/upstream/setup-failure || true
+      - name: Upload cluster diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-go-standalone-logs-fleet-${{ inputs.fleet_version }}-${{ github.run_id }}
+          path: tmp/upstream
+          retention-days: 7
+          if-no-files-found: ignore
