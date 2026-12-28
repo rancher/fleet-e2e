@@ -55,7 +55,11 @@ var _ = Describe("E2E - Deploy only certs and Rancher Manager", Label("deploy-on
 		PollInterval: 500 * time.Millisecond,
 	}
 	// Define local Kubeconfig file
-	localKubeconfig := os.Getenv("HOME") + "/.kube/config"
+	// E2E_KUBECONFIG lets local runs use a dedicated kubeconfig instead of ~/.kube/config
+	localKubeconfig := os.Getenv("E2E_KUBECONFIG")
+	if localKubeconfig == "" {
+		localKubeconfig = os.Getenv("HOME") + "/.kube/config"
+	}
 
 	type downstreamCluster struct {
 		downstreamClusterName   string
