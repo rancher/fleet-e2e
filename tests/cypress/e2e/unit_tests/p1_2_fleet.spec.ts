@@ -967,6 +967,12 @@ if (!/\/2\.11/.test(Cypress.expose('rancher_version'))) {
       ).should('be.visible');
       cy.contains('DOCTYPE html').should('not.exist');
     });
+
+    // Temporary test to demonstrate QASE case creation for new automation; remove once the QASE update is done.
+    it(qase(0, 'Fleet-XXX: Test Helm Ops list page is accessible'), { tags: '@fleet-XXX' }, () => {
+      cy.accesMenuSelection('Continuous Delivery', 'Resources', 'Helm Ops');
+      cy.get('.primaryheader > h1').should('contain', 'Helm Ops');
+    });
   });
 }
 
