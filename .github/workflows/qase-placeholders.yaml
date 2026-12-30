@@ -1,0 +1,42 @@
+# For a PR that adds a QASE placeholder (qase(0, 'Fleet-XXX: title')) in a spec: create the QASE case through the API and
+# suggest the real ID on the PR (one-click "Commit suggestion"). No Rancher, no cluster. Without a placeholder it ends in seconds.
+name: QASE-Placeholders
+
+on:
+  pull_request:
+    branches: [ main ]
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+    paths:
+      - 'tests/cypress/e2e/**/*.spec.ts'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  suggest-ids:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # PR head, not the merge commit: line numbers must match the PR diff for the inline suggestion.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Suggest QASE IDs
+        env:
+          # Empty on fork PRs: the script then skips with a warning.
+          QASE_API_TOKEN: ${{ secrets.QASE_API_TOKEN }}
+          # Repository variable to try it against another project (TESTING); FLEET when unset.
+          QASE_PROJECT_CODE: ${{ vars.QASE_PLACEHOLDER_PROJECT || 'FLEET' }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/scripts/qase-suggest-ids.sh
