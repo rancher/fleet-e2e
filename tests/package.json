@@ -25,7 +25,7 @@
   },
   "homepage": "https://github.com/rancher/fleet-e2e",
   "overrides": {
-    "diff": "9.0.0",
+    "diff": "10.0.1",
     "serialize-javascript": "7.1.5"
   },
   "dependencies": {
